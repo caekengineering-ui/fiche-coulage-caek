@@ -24,6 +24,7 @@ var CAEKValidation = (function () {
   var _openRef = null;   // détail déplié
   var _editRef = null;   // coulage en cours de CORRECTION par le vérificateur
   var _refreshGeneration = 0;
+  var _badgeGeneration = 0;
 
   function $(id) { return document.getElementById(id); }
   function escapeHtml(s) {
@@ -1320,6 +1321,8 @@ var CAEKValidation = (function () {
   }
 
   function updateBadgeDisplay(n) {
+    // Le rendu de validation invalide aussi les anciens compteurs en vol.
+    ++_badgeGeneration;
     var b = $("badge-validation");
     if (!b) { return; }
     if (n > 0) { b.textContent = n; b.hidden = false; } else { b.hidden = true; }
@@ -1380,11 +1383,15 @@ var CAEKValidation = (function () {
 
   // Badge accueil (appelé à l'affichage de l'accueil, admin en ligne).
   function updateBadge() {
-    if (!ready() || navigator.onLine === false) { return; }
+    var generation = ++_badgeGeneration;
+    if (!ready()) { updateBadgeDisplay(0); return; }
+    if (navigator.onLine === false) { return; }
+    var token = CAEKOperateurs.token();
     Promise.all([
-      CAEKServer.listCoulages(CAEKOperateurs.token(), null),
-      CAEKServer.listLots(CAEKOperateurs.token(), null).catch(function () { return []; })
+      CAEKServer.listCoulages(token, null),
+      CAEKServer.listLots(token, null).catch(function () { return []; })
     ]).then(function (out) {
+      if (generation !== _badgeGeneration || !ready() || token !== CAEKOperateurs.token()) { return; }
       var n = (out[0] || []).filter(function (r) { return r.statut === "soumis"; }).length +
         (out[1] || []).filter(function (r) { return r.statut === "teste" && r.lot_key; }).length;
       updateBadgeDisplay(n);
