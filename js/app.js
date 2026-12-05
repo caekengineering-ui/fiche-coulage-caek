@@ -283,6 +283,8 @@
   }
 
   function lireVersionServiceWorker() {
+    // Le worker peut avoir changé alors que cette page garde ses anciens scripts.
+    if (window.CAEKStatus) { afficherVersion(CAEKStatus.version); return; }
     if (!("serviceWorker" in navigator)) { afficherVersion("hors cache"); return; }
     navigator.serviceWorker.getRegistration().then(function (reg) {
       var sw = reg && (reg.active || reg.waiting || reg.installing);

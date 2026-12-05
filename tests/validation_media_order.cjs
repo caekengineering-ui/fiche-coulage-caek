@@ -35,9 +35,14 @@ w.eval(source.slice(source.indexOf('  var _urls = []'), source.indexOf('  functi
     pending.bl.reject(new Error('simulated unavailable'));
     await new Promise(resolve => setImmediate(resolve));
     const zone = w.document.querySelector('.valid-medias-zone');
-    assert.match(zone.firstElementChild.textContent, /Média indisponible.*Bon de livraison.*TEST-E1/);
+    assert.doesNotMatch(zone.textContent, /indisponible|erreur|⚠/i);
+    assert.equal(zone.children.length, 2, 'Le BL facultatif indisponible est omis');
     assert.equal(zone.querySelectorAll('audio[controls]').length, 1);
     assert.equal(zone.querySelectorAll('img').length, 1);
+    w.loadMedias();
+    Object.values(pending).forEach(p => p.reject(new Error('optional media absent')));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(zone.children.length, 0, 'Tous les médias facultatifs absents : aucune alerte');
     w.loadMedias();
     const abandoned = {...pending};
     w.loadMedias();

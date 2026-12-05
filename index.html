@@ -13,7 +13,10 @@
 <body>
 
   <header class="app-header">
-    <img src="assets/logo-caek.png" alt="Logo CAEK" class="app-logo">
+    <button id="connection-status" class="connection-button" type="button" data-i18n-skip="true" aria-label="Connexion en cours de vérification">
+      <img src="assets/logo-caek.png" alt="CAEK" class="app-logo">
+      <span class="connection-dot" aria-hidden="true"></span>
+    </button>
     <div class="app-titles">
       <span class="app-title">CAEK <span class="accent">ENGINEERING</span></span>
       <span class="app-subtitle">Laboratoire béton</span>
@@ -32,6 +35,7 @@
       </button>
     </div>
   </header>
+  <button id="app-update-available" class="app-update-available" type="button" hidden>Mise à jour disponible</button>
 
   <!-- Bandeau profil operateur (visible partout) -->
   <button class="profil-bar" id="profil-bar" type="button" data-goto="screen-profil">
@@ -939,9 +943,7 @@
 
   <footer class="app-footer">
     <span>Logiciel interne CAEK ENGINEERING LAB — Module Béton · Version 3.0 (en développement)</span>
-    <!-- Version REELLEMENT servie, demandee au service worker actif (voir
-         js/app.js). Un numero ecrit en dur ici mentirait : il resterait juste
-         en apparence meme si le telephone tourne sur un ancien cache. -->
+    <!-- Version du code chargé ; la nouvelle version du worker est signalée séparément. -->
     <span id="app-build" class="app-build" data-i18n-skip="true">…</span>
   </footer>
 
@@ -977,6 +979,7 @@
   <script src="js/badges.js"></script>
   <script src="js/alertes.js"></script>
   <script src="js/demo.js"></script>
+  <script src="js/app_status.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

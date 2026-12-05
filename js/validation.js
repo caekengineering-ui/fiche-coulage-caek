@@ -212,11 +212,8 @@ var CAEKValidation = (function () {
     if (medias.length) {
       mediasHtml = "<div class=\"valid-medias\" data-ref=\"" + escapeHtml(c.ref) + "\">" +
         "<div class=\"valid-line\"><strong>&#128247; Médias soumis (" + medias.length + ")</strong>" +
-        (c.mediasIncomplets ? " <span class=\"oper-badge is-off\">liste incomplète</span>" : "") +
         " <span class=\"hint\">— conservés jusqu'à l'archivage bureau</span></div>" +
         "<div class=\"valid-medias-zone\"><p class=\"hint\">Chargement des médias…</p></div></div>";
-    } else if (c.mediasIncomplets) {
-      mediasHtml = "<div class=\"valid-line\">&#9888; Médias non téléversés (soumission hors-ligne ou stockage indisponible).</div>";
     }
 
     if (_editRef === c.ref) {
@@ -1310,12 +1307,8 @@ var CAEKValidation = (function () {
         slot.replaceWith(d);
       }).catch(function () {
         if (generation !== _mediaGeneration || !slot.isConnected) { return; }
-        var d = document.createElement("div");
-        d.className = "hint";
-        var numeroEchantillon = m.numeroEchantillon || m.numero_echantillon || "";
-        d.textContent = "⚠ Média indisponible (" + (CAT_LABEL[m.categorie] || m.categorie) +
-          (numeroEchantillon ? " · " + numeroEchantillon : "") + ")";
-        slot.replaceWith(d);
+        // Pièces facultatives : aucune alerte ni blocage de validation.
+        slot.remove();
       });
     });
   }
