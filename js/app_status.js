@@ -1,7 +1,7 @@
 /* Voyant de connexion et signal de mise à jour. Aucun rechargement ni écriture métier. */
 (function () {
   'use strict';
-  var VERSION = 'caek-beton-v108';
+  var VERSION = 'caek-beton-v109';
   var connected = false;
   var status = 'Connexion en cours de vérification';
   var generation = 0, request = null, lastProbe = 0, lastUpdate = 0;

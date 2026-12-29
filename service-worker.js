@@ -5,7 +5,7 @@
    Pour publier une mise a jour : incrementer CACHE_VERSION.
    ============================================================ */
 
-var CACHE_VERSION = "caek-beton-v108";
+var CACHE_VERSION = "caek-beton-v109";
 
 var APP_SHELL = [
   "./",

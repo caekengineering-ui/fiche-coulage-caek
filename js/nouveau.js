@@ -97,7 +97,11 @@ var CAEKNouveau = (function () {
     sel.innerHTML = html;
   }
 
+  var selectionVersion = 0;
+  var pendingNumber = false;
   function resetSelection() {
+    selectionVersion++;
+    pendingNumber = false;
     activeCode = "";
     activeProjet = null;
     activeClient = null;
@@ -125,25 +129,32 @@ var CAEKNouveau = (function () {
     }
     if ($("nc-code-affiche")) { $("nc-code-affiche").textContent = activeCode || "—"; }
     if (!activeCode) { resetSelection(); return; }
-    var codeAtCall = activeCode;
-    CAEKDB.peekNextNumero(activeCode).then(function (nLocal) {
-      if (activeCode !== codeAtCall) { return; }
-      if ($("nc-numero")) { $("nc-numero").value = nLocal; }
+    var codeAtCall = activeCode, version = ++selectionVersion;
+    var champ = $("nc-numero");
+    if (champ) { champ.value = ""; }
+    pendingNumber = true;
+    recomputeRef();
+    var online = navigator.onLine !== false && window.CAEKServer && CAEKServer.configured() &&
+      window.CAEKOperateurs && CAEKOperateurs.token();
+    // La proposition globale peut redescendre après une suppression.
+    var suggestion = online ? CAEKServer.nextRef(CAEKOperateurs.token(), codeAtCall)
+      .catch(function () { return null; }) : Promise.resolve(null);
+    if (online) {
+      suggestion = Promise.race([suggestion, new Promise(function (resolve) {
+        setTimeout(function () { resolve(null); }, 8000);
+      })]);
+    }
+    suggestion.then(function (r) {
+      return CAEKDB.peekNextNumero(codeAtCall, r && r.ok ? Number(r.n) : 1);
+    }).then(function (n) {
+      if (selectionVersion !== version || activeCode !== codeAtCall) { return; }
+      pendingNumber = false;
+      if (champ) { champ.value = n; }
       recomputeRef();
-      // Le compteur local ne connait que les coulages crees sur CET appareil :
-      // se recaler sur le serveur (numerotation globale du code projet) si en
-      // ligne, pour eviter de reproposer un numero deja pris sur un autre poste.
-      var online = window.CAEKServer && CAEKServer.configured && CAEKServer.configured() &&
-        window.CAEKOperateurs && CAEKOperateurs.token && CAEKOperateurs.token();
-      if (online) {
-        CAEKServer.nextRef(CAEKOperateurs.token(), activeCode).then(function (r) {
-          if (activeCode !== codeAtCall || !r || !r.ok) { return; }
-          var champ = $("nc-numero");
-          if (champ && parseInt(champ.value, 10) === nLocal && r.n > nLocal) {
-            champ.value = r.n;
-            recomputeRef();
-          }
-        }).catch(function () {});
+    }).catch(function () {
+      if (selectionVersion === version) {
+        pendingNumber = false;
+        showWarn("Numérotation indisponible. Vérifiez la synchronisation.");
       }
     });
   }
@@ -191,6 +202,7 @@ var CAEKNouveau = (function () {
   }
 
   function creerBrouillon() {
+    if (pendingNumber) { showResult("Calcul du numéro en cours, veuillez patienter.", true); return; }
     var num = currentNumero();
     if (!activeCode) {
       showResult("⚠ Choisissez un projet, saisissez un code, ou renseignez un client simple.", true);
@@ -383,7 +395,7 @@ var CAEKNouveau = (function () {
     }
 
     var numEl = $("nc-numero");
-    if (numEl) { numEl.addEventListener("input", recomputeRef); }
+    if (numEl) { numEl.addEventListener("input", function () { selectionVersion++; pendingNumber = false; recomputeRef(); }); }
 
     var btn = $("nc-creer");
     if (btn) { btn.addEventListener("click", creerBrouillon); }

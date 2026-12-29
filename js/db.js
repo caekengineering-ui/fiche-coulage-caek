@@ -223,21 +223,30 @@ var CAEKDB = (function () {
 
   /* ---------- Compteurs (dernier n° par code projet) ---------- */
 
-  function getCompteur(codeProjet) {
-    return tx("compteurs", "readonly").then(function (store) {
-      return new Promise(function (resolve, reject) {
-        var req = store.get(codeProjet);
-        req.onsuccess = function () { resolve(req.result ? req.result.dernier : 0); };
-        req.onerror = function () { reject(req.error); };
+  // Le compteur historique inclut les suppressions. Seules les fiches
+  // encore présentes peuvent réserver un numéro sur cet appareil.
+  function peekNextNumero(codeProjet, minimum) {
+    return getAllCoulages().then(function (rows) {
+      var used = new Set();
+      rows.forEach(function (c) {
+        if (c.refProvisoire || !c.ref || c.ref.indexOf(codeProjet) !== 0) { return; }
+        if (c.codeProjet && c.codeProjet !== codeProjet) { return; }
+        var suffix = c.ref.slice(codeProjet.length);
+        if (/^[0-9]+$/.test(suffix)) { used.add(Number(suffix)); }
       });
+      var n = Number.isSafeInteger(minimum) && minimum > 0 ? minimum : 1;
+      if (codeProjet === "API") { n = Math.max(75, n); }
+      if (codeProjet === "ECPM") { n = Math.max(159, n); }
+      while (used.has(n)) { n++; }
+      return n;
     });
   }
 
-  function peekNextNumero(codeProjet) {
-    return getCompteur(codeProjet).then(function (n) { return n + 1; });
+  function getCompteur(codeProjet) {
+    return getAllCoulages().then(function (rows) {
+      return rows.filter(function (c) { return c.codeProjet === codeProjet && !c.refProvisoire; }).length;
+    });
   }
-
-  /* ---------- Coulages ---------- */
 
   function getCoulage(ref) {
     return tx("coulages", "readonly").then(function (store) {
@@ -263,15 +272,13 @@ var CAEKDB = (function () {
     });
   }
 
-  // Enregistre un coulage et met a jour le compteur du code projet.
-  // Transaction unique sur coulages + compteurs : controle d'unicite atomique.
+  // Contrôle atomique de la référence dans la transaction IndexedDB.
   // Retourne { ok, error }.
   function saveCoulage(coulage) {
     return open().then(function (db) {
       return new Promise(function (resolve) {
-        var t = db.transaction(["coulages", "compteurs"], "readwrite");
+        var t = db.transaction(["coulages"], "readwrite");
         var sCoul = t.objectStore("coulages");
-        var sComp = t.objectStore("compteurs");
         var existe = sCoul.get(coulage.ref);
         existe.onsuccess = function () {
           if (existe.result) {
@@ -280,12 +287,6 @@ var CAEKDB = (function () {
             return;
           }
           sCoul.put(coulage);
-          var getC = sComp.get(coulage.codeProjet);
-          getC.onsuccess = function () {
-            var dernier = getC.result ? getC.result.dernier : 0;
-            var maj = Math.max(dernier, coulage.numero);
-            sComp.put({ codeProjet: coulage.codeProjet, dernier: maj });
-          };
         };
         t.oncomplete = function () { resolve({ ok: true }); };
         t.onerror = function () { resolve({ ok: false, error: t.error && t.error.message }); };
@@ -357,8 +358,7 @@ var CAEKDB = (function () {
     });
   }
 
-  // Supprime un coulage + ses photos associees. Ne touche pas au compteur
-  // (la numerotation reste monotone pour eviter les doublons de reference).
+  // Le prochain numéro sera recalculé à partir des fiches restantes.
   function deleteCoulage(ref) {
     return getPhotosByRef(ref).then(function (photos) {
       return open().then(function (db) {

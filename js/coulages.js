@@ -442,7 +442,13 @@ var CAEKCoulages = (function () {
     merged.statut = row.statut || srv.statut || "brouillon";
     merged.retourAdmin = row.retour_admin || srv.retourAdmin || "";
     merged.laboId = row.labo_id || srv.laboId || "";
-    merged.uuid = (local && local.uuid) || row.client_uuid || merged.uuid;
+    // Une nouvelle fiche peut porter la référence d'une fiche supprimée.
+    var remoteUuid = row.client_uuid || merged.uuid;
+    if (local && remoteUuid && local.uuid && local.uuid !== remoteUuid) {
+      if (!local._syncedAt) { return Promise.resolve(false); }
+      local = null; // Ne pas reprendre les confirmations du précédent coulage.
+    }
+    merged.uuid = remoteUuid || (local && local.uuid);
     merged._version = row.version || merged._version || 1;
     merged._syncedAt = new Date().toISOString();
     var retourNouveau = !!merged.retourAdmin && (!local ||
